@@ -1,33 +1,9 @@
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import express from "express";
 import multer from "multer";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const router = express.Router();
 
-const uploadDir = path.resolve(__dirname, "../../uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const baseName = path
-      .basename(file.originalname, ext)
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]/g, "-")
-      .replace(/-+/g, "-");
-    cb(null, `${baseName || "product"}-${Date.now()}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
 
 const allowedMimeTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
@@ -42,7 +18,7 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB limit
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB limit
 });
 
 // POST /api/upload
@@ -54,13 +30,14 @@ router.post("/", upload.single("image"), (req, res) => {
     });
   }
 
-  const fileUrl = `/uploads/${req.file.filename}`;
+  const base64Image = req.file.buffer.toString("base64");
+  const dataUrl = `data:${req.file.mimetype};base64,${base64Image}`;
 
   return res.status(201).json({
     success: true,
     message: "Image uploaded successfully.",
-    imageUrl: fileUrl,
-    fullUrl: `${req.protocol}://${req.get("host")}${fileUrl}`,
+    imageUrl: dataUrl,
+    fullUrl: dataUrl,
   });
 });
 
